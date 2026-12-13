@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141311"/>
+      <stop offset="100%" stop-color="#08080A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F5DC9B"/>
+      <stop offset="50%" stop-color="#C8A24A"/>
+      <stop offset="100%" stop-color="#9A7426"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect x="44" y="44" width="424" height="424" fill="none" stroke="url(#gold)" stroke-width="5" stroke-opacity="0.55"/>
+  <rect x="64" y="64" width="384" height="384" fill="none" stroke="url(#gold)" stroke-width="2" stroke-opacity="0.28"/>
+  <!-- Architectural Crown Crest -->
+  <path d="M256 112 L274 146 L256 158 L238 146 Z" fill="url(#gold)"/>
+  <circle cx="206" cy="146" r="5" fill="#E6CA7E"/>
+  <circle cx="306" cy="146" r="5" fill="#E6CA7E"/>
+  <!-- Monogram A -->
+  <path d="M256 174 L348 356 L316 356 L293 308 L219 308 L196 356 L164 356 Z M256 226 L231 282 L281 282 Z" fill="url(#gold)"/>
+  <!-- Baseline Rule -->
+  <line x1="154" y1="382" x2="358" y2="382" stroke="url(#gold)" stroke-width="3" stroke-opacity="0.8"/>
+</svg>

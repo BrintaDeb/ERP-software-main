@@ -1,0 +1,542 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'debshreyam@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function propertyExists(propertyId) {
+      return exists(/databases/$(database)/documents/properties/$(propertyId));
+    }
+
+    function getProperty(propertyId) {
+      return get(/databases/$(database)/documents/properties/$(propertyId)).data;
+    }
+
+    function isPropertyOwner(propertyId) {
+      return isVerified() && propertyExists(propertyId) && getProperty(propertyId).ownerId == request.auth.uid;
+    }
+
+    function isActivePropertyStaff(propertyId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/properties/$(propertyId)/staff/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/properties/$(propertyId)/staff/$(request.auth.uid)).data.active == true;
+    }
+
+    function isKycAuthorizedStaff(propertyId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/properties/$(propertyId)/staff/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/properties/$(propertyId)/staff/$(request.auth.uid)).data.active == true &&
+        get(/databases/$(database)/documents/properties/$(propertyId)/staff/$(request.auth.uid)).data.role in ['GM / Owner', 'Front Office'];
+    }
+
+    function hasPropertyAccess(propertyId) {
+      return isAdmin() || isPropertyOwner(propertyId) || isActivePropertyStaff(propertyId);
+    }
+
+    function canAccessKycVault(propertyId) {
+      return isAdmin() || isPropertyOwner(propertyId) || isKycAuthorizedStaff(propertyId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserPublic(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'activePropertyId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'activePropertyId', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isValidId(data.activePropertyId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'department', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPropertyConfig(data, propertyId) {
+      return data.keys().hasAll([
+          'propertyId', 'ownerId', 'hotelName', 'legalName', 'address', 'city',
+          'state', 'stateCode', 'gstin', 'invoicePrefix', 'businessDate',
+          'invoiceSeq', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'propertyId', 'ownerId', 'hotelName', 'brandSubtitle', 'legalName',
+          'address', 'city', 'state', 'stateCode', 'pinCode', 'phone', 'email',
+          'gstin', 'fssaiNo', 'invoicePrefix', 'sacRoom', 'sacRestaurant',
+          'sacBanquet', 'roomGstThreshold', 'fnbGstRate', 'checkInTime',
+          'checkOutTime', 'bankName', 'bankAccountNo', 'bankIfsc', 'upiId',
+          'softwareName', 'softwareBadge', 'primaryOutletName', 'loungeOutletName',
+          'banquetVenueName', 'clubCategoryName', 'portalDomain', 'vendorName',
+          'brandMonogram', 'businessDate', 'invoiceSeq', 'createdAt', 'updatedAt'
+        ]) &&
+        data.propertyId == propertyId &&
+        isValidId(data.propertyId) &&
+        isValidId(data.ownerId) &&
+        data.hotelName is string && data.hotelName.size() >= 2 && data.hotelName.size() <= 120 &&
+        (!('brandSubtitle' in data) || (data.brandSubtitle is string && data.brandSubtitle.size() <= 120)) &&
+        data.legalName is string && data.legalName.size() >= 2 && data.legalName.size() <= 140 &&
+        data.address is string && data.address.size() >= 4 && data.address.size() <= 240 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+        data.stateCode is string && data.stateCode.size() == 2 && data.stateCode.matches('^[0-9]{2}$') &&
+        (!('pinCode' in data) || (data.pinCode is string && data.pinCode.size() == 6 && data.pinCode.matches('^[0-9]{6}$'))) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.gstin is string && data.gstin.size() == 15 && data.gstin.matches('^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$') &&
+        (!('fssaiNo' in data) || (data.fssaiNo is string && data.fssaiNo.size() <= 20)) &&
+        data.invoicePrefix is string && data.invoicePrefix.size() >= 2 && data.invoicePrefix.size() <= 16 &&
+        (!('sacRoom' in data) || (data.sacRoom is string && data.sacRoom.size() <= 10)) &&
+        (!('sacRestaurant' in data) || (data.sacRestaurant is string && data.sacRestaurant.size() <= 10)) &&
+        (!('sacBanquet' in data) || (data.sacBanquet is string && data.sacBanquet.size() <= 10)) &&
+        (!('roomGstThreshold' in data) || (data.roomGstThreshold is number && data.roomGstThreshold >= 0 && data.roomGstThreshold <= 100000)) &&
+        (!('fnbGstRate' in data) || (data.fnbGstRate is number && data.fnbGstRate >= 0 && data.fnbGstRate <= 28)) &&
+        (!('checkInTime' in data) || (data.checkInTime is string && data.checkInTime.size() <= 16)) &&
+        (!('checkOutTime' in data) || (data.checkOutTime is string && data.checkOutTime.size() <= 16)) &&
+        (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 100)) &&
+        (!('bankAccountNo' in data) || (data.bankAccountNo is string && data.bankAccountNo.size() <= 32)) &&
+        (!('bankIfsc' in data) || (data.bankIfsc is string && data.bankIfsc.size() <= 16)) &&
+        (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 80)) &&
+        (!('softwareName' in data) || (data.softwareName is string && data.softwareName.size() <= 80)) &&
+        (!('softwareBadge' in data) || (data.softwareBadge is string && data.softwareBadge.size() <= 60)) &&
+        (!('primaryOutletName' in data) || (data.primaryOutletName is string && data.primaryOutletName.size() <= 80)) &&
+        (!('loungeOutletName' in data) || (data.loungeOutletName is string && data.loungeOutletName.size() <= 80)) &&
+        (!('banquetVenueName' in data) || (data.banquetVenueName is string && data.banquetVenueName.size() <= 80)) &&
+        (!('clubCategoryName' in data) || (data.clubCategoryName is string && data.clubCategoryName.size() <= 80)) &&
+        (!('portalDomain' in data) || (data.portalDomain is string && data.portalDomain.size() <= 120)) &&
+        (!('vendorName' in data) || (data.vendorName is string && data.vendorName.size() <= 100)) &&
+        (!('brandMonogram' in data) || (data.brandMonogram is string && data.brandMonogram.size() <= 4)) &&
+        data.businessDate is string && data.businessDate.size() == 10 && data.businessDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.invoiceSeq is number && data.invoiceSeq >= 1 && data.invoiceSeq <= 9999999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPropertyStaff(data, propertyId, staffUid) {
+      return data.keys().hasAll([
+          'uid', 'propertyId', 'fullName', 'email', 'role', 'department',
+          'active', 'addedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'propertyId', 'fullName', 'email', 'role', 'department',
+          'active', 'addedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == staffUid &&
+        isValidId(data.uid) &&
+        data.propertyId == propertyId &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['GM / Owner', 'Front Office', 'POS Captain', 'Housekeeping', 'Night Auditor'] &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 64 &&
+        data.active is bool &&
+        isValidId(data.addedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidModuleState(data, propertyId, moduleId) {
+      return data.keys().hasAll([
+          'propertyId', 'moduleKey', 'updatedBy', 'updatedByName',
+          'revision', 'data', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'propertyId', 'moduleKey', 'updatedBy', 'updatedByName',
+          'revision', 'data', 'createdAt', 'updatedAt'
+        ]) &&
+        data.propertyId == propertyId &&
+        data.moduleKey == moduleId &&
+        data.moduleKey in ['rooms', 'housekeeping', 'pos', 'channels', 'inventory', 'banquet', 'crm', 'finance', 'whatsapp'] &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 100 &&
+        data.revision is number && data.revision >= 1 && data.revision <= 10000000 &&
+        data.data is map && data.data.keys().size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNightAuditRecord(data, propertyId, auditDate) {
+      return data.keys().hasAll([
+          'propertyId', 'businessDate', 'auditorUid', 'auditorName',
+          'occupiedRooms', 'occupancyPct', 'adr', 'revpar',
+          'roomTariffPosted', 'fnbRevenue', 'banquetRevenue',
+          'totalGstCollected', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'propertyId', 'businessDate', 'auditorUid', 'auditorName',
+          'occupiedRooms', 'occupancyPct', 'adr', 'revpar',
+          'roomTariffPosted', 'fnbRevenue', 'banquetRevenue',
+          'totalGstCollected', 'status', 'notes', 'createdAt'
+        ]) &&
+        data.propertyId == propertyId &&
+        data.businessDate == auditDate &&
+        data.businessDate is string && data.businessDate.size() == 10 && data.businessDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.auditorUid == request.auth.uid &&
+        data.auditorName is string && data.auditorName.size() >= 2 && data.auditorName.size() <= 100 &&
+        data.occupiedRooms is number && data.occupiedRooms >= 0 && data.occupiedRooms <= 5000 &&
+        data.occupancyPct is number && data.occupancyPct >= 0 && data.occupancyPct <= 100 &&
+        data.adr is number && data.adr >= 0 &&
+        data.revpar is number && data.revpar >= 0 &&
+        data.roomTariffPosted is number && data.roomTariffPosted >= 0 &&
+        data.fnbRevenue is number && data.fnbRevenue >= 0 &&
+        data.banquetRevenue is number && data.banquetRevenue >= 0 &&
+        data.totalGstCollected is number && data.totalGstCollected >= 0 &&
+        data.status == 'finalized' &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidKycVaultRecord(data, propertyId, recordId) {
+      return data.keys().hasAll([
+          'id', 'propertyId', 'bookingId', 'roomNumber', 'guestName', 'citizenType',
+          'nationality', 'isoCountryCode', 'documentType', 'maskedNumber',
+          'frroRequired', 'frroStatus', 'mrzVerified', 'verificationScore',
+          'checksPassed', 'checksTotal', 'status', 'verifiedByUid', 'verifiedBy',
+          'documentFingerprint', 'algorithm', 'ivHex', 'saltHex',
+          'encryptedPayload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'propertyId', 'bookingId', 'roomNumber', 'guestName', 'citizenType',
+          'nationality', 'isoCountryCode', 'documentType', 'maskedNumber',
+          'maskedVisaNumber', 'documentExpiry', 'visaCategory', 'visaExpiry',
+          'portOfEntry', 'frroRequired', 'frroStatus', 'mrzVerified',
+          'verificationScore', 'checksPassed', 'checksTotal', 'status',
+          'verifiedByUid', 'verifiedBy', 'documentFingerprint', 'algorithm',
+          'ivHex', 'saltHex', 'encryptedPayload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == recordId &&
+        isValidId(data.id) &&
+        data.propertyId == propertyId &&
+        isValidId(data.propertyId) &&
+        data.bookingId is string && data.bookingId.size() >= 2 && data.bookingId.size() <= 64 &&
+        data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 16 &&
+        data.guestName is string && data.guestName.size() >= 2 && data.guestName.size() <= 100 &&
+        data.citizenType in ['indian', 'international'] &&
+        data.nationality is string && data.nationality.size() >= 2 && data.nationality.size() <= 64 &&
+        data.isoCountryCode is string && data.isoCountryCode.size() == 3 && data.isoCountryCode.matches('^[A-Z]{3}$') &&
+        data.documentType in ['Aadhaar Card', 'Passport', 'Driving License', 'Voter ID', 'PAN Card'] &&
+        (data.citizenType != 'international' || (data.documentType == 'Passport' && data.frroRequired == true)) &&
+        data.maskedNumber is string && data.maskedNumber.size() >= 4 && data.maskedNumber.size() <= 32 &&
+        (!('maskedVisaNumber' in data) || (data.maskedVisaNumber is string && data.maskedVisaNumber.size() <= 32)) &&
+        (!('documentExpiry' in data) || (data.documentExpiry is string && data.documentExpiry.size() == 10 && data.documentExpiry.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        (!('visaCategory' in data) || (data.visaCategory is string && data.visaCategory.size() <= 64)) &&
+        (!('visaExpiry' in data) || (data.visaExpiry is string && data.visaExpiry.size() == 10 && data.visaExpiry.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        (!('portOfEntry' in data) || (data.portOfEntry is string && data.portOfEntry.size() <= 100)) &&
+        data.frroRequired is bool &&
+        data.frroStatus in ['not_required', 'ready_to_file', 'filed'] &&
+        data.mrzVerified is bool &&
+        data.verificationScore is number && data.verificationScore >= 0 && data.verificationScore <= 100 &&
+        data.checksPassed is number && data.checksPassed >= 0 && data.checksPassed <= 30 &&
+        data.checksTotal is number && data.checksTotal >= 1 && data.checksTotal <= 30 &&
+        data.status in ['verified', 'revoked'] &&
+        isValidId(data.verifiedByUid) &&
+        data.verifiedBy is string && data.verifiedBy.size() >= 1 && data.verifiedBy.size() <= 100 &&
+        data.documentFingerprint is string && data.documentFingerprint.size() == 64 && data.documentFingerprint.matches('^[a-f0-9]{64}$') &&
+        data.algorithm == 'AES-256-GCM' &&
+        data.ivHex is string && data.ivHex.size() == 24 && data.ivHex.matches('^[a-f0-9]{24}$') &&
+        data.saltHex is string && data.saltHex.size() == 32 && data.saltHex.matches('^[a-f0-9]{32}$') &&
+        data.encryptedPayload is string && data.encryptedPayload.size() >= 24 && data.encryptedPayload.size() <= 8192 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityAuditEvent(data, propertyId, eventId) {
+      return data.keys().hasAll([
+          'id', 'propertyId', 'actorUid', 'actorName', 'category',
+          'severity', 'summary', 'entryHash', 'prevHash', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'propertyId', 'actorUid', 'actorName', 'category',
+          'severity', 'summary', 'entryHash', 'prevHash', 'createdAt'
+        ]) &&
+        data.id == eventId &&
+        isValidId(data.id) &&
+        data.propertyId == propertyId &&
+        isValidId(data.propertyId) &&
+        data.actorUid == request.auth.uid &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100 &&
+        data.category in ['Auth', 'Discount', 'Void', 'Refund', 'Credential', 'ModuleUnlock', 'NightAudit', 'SessionRevoke'] &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 240 &&
+        data.entryHash is string && data.entryHash.size() == 64 && data.entryHash.matches('^[a-f0-9]{64}$') &&
+        data.prevHash is string && data.prevHash.size() >= 8 && data.prevHash.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPlatformSecurityPolicy(data, docId) {
+      return data.keys().hasAll([
+          'policyId', 'require2faForVault', 'minDeveloperPasswordLength',
+          'minHotelPasswordLength', 'strictPropertyIsolation', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'policyId', 'require2faForVault', 'minDeveloperPasswordLength',
+          'minHotelPasswordLength', 'strictPropertyIsolation', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.policyId == docId &&
+        isValidId(data.policyId) &&
+        data.require2faForVault is bool &&
+        data.minDeveloperPasswordLength is number && data.minDeveloperPasswordLength >= 12 && data.minDeveloperPasswordLength <= 128 &&
+        data.minHotelPasswordLength is number && data.minHotelPasswordLength >= 10 && data.minHotelPasswordLength <= 128 &&
+        data.strictPropertyIsolation is bool &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Developer Vault Global Fortress Security Policy (Admin-Only, No Client Delete)
+    match /platformSecurity/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(docId) && isAdmin() &&
+        isValidPlatformSecurityPolicy(incoming(), docId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+        isValidUserPublic(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(uid) && isValidUserPublic(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activePropertyId', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isVerified() && isValidId(uid) && docId == 'info' && (isOwner(uid) || isAdmin());
+        allow list: if false;
+        allow create: if isVerified() && isValidId(uid) && docId == 'info' && isOwner(uid) &&
+          isValidUserPrivate(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(uid) && docId == 'info' && isValidUserPrivate(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'department', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+    }
+
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && (
+        isAdmin() ||
+        (isVerified() && existing().ownerId == request.auth.uid) ||
+        isActivePropertyStaff(propertyId)
+      );
+      allow list: if isVerified() && (
+        isAdmin() ||
+        resource.data.ownerId == request.auth.uid
+      );
+      allow create: if isVerified() && isValidId(propertyId) &&
+        isValidPropertyConfig(incoming(), propertyId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(propertyId) &&
+        isValidPropertyConfig(incoming(), propertyId) &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1: Admin or Property Owner (full white-label configuration & statutory settings)
+          (
+            (isAdmin() || existing().ownerId == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'hotelName', 'brandSubtitle', 'legalName', 'address', 'city', 'state',
+              'stateCode', 'pinCode', 'phone', 'email', 'gstin', 'fssaiNo',
+              'invoicePrefix', 'sacRoom', 'sacRestaurant', 'sacBanquet',
+              'roomGstThreshold', 'fnbGstRate', 'checkInTime', 'checkOutTime',
+              'bankName', 'bankAccountNo', 'bankIfsc', 'upiId', 'softwareName',
+              'softwareBadge', 'primaryOutletName', 'loungeOutletName',
+              'banquetVenueName', 'clubCategoryName', 'portalDomain', 'vendorName',
+              'brandMonogram', 'businessDate', 'invoiceSeq', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Active Property Staff (only operational counters: businessDate, invoiceSeq)
+          (
+            isActivePropertyStaff(propertyId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['businessDate', 'invoiceSeq', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(propertyId) && isAdmin();
+
+      // Staff RBAC Subcollection (Master Gate)
+      match /staff/{staffUid} {
+        allow get: if isVerified() && isValidId(propertyId) && isValidId(staffUid) && (
+          isOwner(staffUid) || isPropertyOwner(propertyId) || isAdmin()
+        );
+        allow list: if isValidId(propertyId) && (isPropertyOwner(propertyId) || isAdmin());
+        allow create: if isVerified() && isValidId(propertyId) && isValidId(staffUid) &&
+          isValidPropertyStaff(incoming(), propertyId, staffUid) &&
+          incoming().addedBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isPropertyOwner(propertyId) || isAdmin());
+        allow update: if isVerified() && isValidId(propertyId) && isValidId(staffUid) &&
+          isValidPropertyStaff(incoming(), propertyId, staffUid) &&
+          incoming().uid == existing().uid &&
+          incoming().propertyId == existing().propertyId &&
+          incoming().addedBy == existing().addedBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isPropertyOwner(propertyId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'role', 'department', 'active', 'updatedAt']);
+        allow delete: if isValidId(propertyId) && isValidId(staffUid) && (isPropertyOwner(propertyId) || isAdmin());
+      }
+
+      // Live Departmental ERP State Subcollection (Master Gate)
+      match /modules/{moduleId} {
+        allow get: if isValidId(propertyId) && isValidId(moduleId) && hasPropertyAccess(propertyId);
+        allow list: if isValidId(propertyId) && hasPropertyAccess(propertyId);
+        allow create: if isVerified() && isValidId(propertyId) && isValidId(moduleId) &&
+          isValidModuleState(incoming(), propertyId, moduleId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasPropertyAccess(propertyId);
+        allow update: if isVerified() && isValidId(propertyId) && isValidId(moduleId) &&
+          isValidModuleState(incoming(), propertyId, moduleId) &&
+          incoming().propertyId == existing().propertyId &&
+          incoming().moduleKey == existing().moduleKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().revision >= existing().revision &&
+          incoming().revision <= existing().revision + 100 &&
+          hasPropertyAccess(propertyId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['updatedBy', 'updatedByName', 'revision', 'data', 'updatedAt']);
+        allow delete: if isValidId(propertyId) && isValidId(moduleId) && (isPropertyOwner(propertyId) || isAdmin());
+      }
+
+      // Immutable Night Audit Snapshots (Terminal State Locked)
+      match /audits/{auditDate} {
+        allow get: if isValidId(propertyId) && isValidId(auditDate) && hasPropertyAccess(propertyId);
+        allow list: if isValidId(propertyId) && hasPropertyAccess(propertyId);
+        allow create: if isVerified() && isValidId(propertyId) && isValidId(auditDate) &&
+          isValidNightAuditRecord(incoming(), propertyId, auditDate) &&
+          incoming().createdAt == request.time &&
+          hasPropertyAccess(propertyId);
+        allow update: if isVerified() && isValidId(propertyId) && isValidId(auditDate) &&
+          isValidNightAuditRecord(incoming(), propertyId, auditDate) &&
+          incoming().propertyId == existing().propertyId &&
+          incoming().businessDate == existing().businessDate &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().status != 'finalized' || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['notes']);
+        allow delete: if isValidId(propertyId) && isValidId(auditDate) && isAdmin();
+      }
+
+      // Zero-Plaintext Encrypted Guest KYC & Passport Vault (Pillar 6 PII Isolation)
+      match /kycVault/{recordId} {
+        allow get: if isValidId(propertyId) && isValidId(recordId) && canAccessKycVault(propertyId);
+        allow list: if isValidId(propertyId) && canAccessKycVault(propertyId) &&
+          resource.data.propertyId == propertyId;
+        allow create: if isVerified() && isValidId(propertyId) && isValidId(recordId) &&
+          isValidKycVaultRecord(incoming(), propertyId, recordId) &&
+          incoming().status == 'verified' &&
+          incoming().verifiedByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          canAccessKycVault(propertyId);
+        allow update: if isVerified() && isValidId(propertyId) && isValidId(recordId) &&
+          isValidKycVaultRecord(incoming(), propertyId, recordId) &&
+          incoming().id == existing().id &&
+          incoming().propertyId == existing().propertyId &&
+          incoming().bookingId == existing().bookingId &&
+          incoming().verifiedByUid == existing().verifiedByUid &&
+          incoming().documentFingerprint == existing().documentFingerprint &&
+          incoming().algorithm == existing().algorithm &&
+          incoming().ivHex == existing().ivHex &&
+          incoming().saltHex == existing().saltHex &&
+          incoming().encryptedPayload == existing().encryptedPayload &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (existing().status != 'revoked' || isAdmin()) &&
+          canAccessKycVault(propertyId) &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['frroStatus', 'status', 'updatedAt'])
+          );
+        allow delete: if isValidId(propertyId) && isValidId(recordId) && isAdmin();
+      }
+
+      // Immutable Append-Only Security & Financial Audit Ledger (No Update or Delete Ever)
+      match /securityAudit/{eventId} {
+        allow get: if isValidId(propertyId) && isValidId(eventId) && (
+          isAdmin() || isPropertyOwner(propertyId) || isActivePropertyStaff(propertyId)
+        );
+        allow list: if isValidId(propertyId) && (
+          isAdmin() || isPropertyOwner(propertyId) || isActivePropertyStaff(propertyId)
+        ) && resource.data.propertyId == propertyId;
+        allow create: if isVerified() && isValidId(propertyId) && isValidId(eventId) &&
+          hasPropertyAccess(propertyId) &&
+          isValidSecurityAuditEvent(incoming(), propertyId, eventId) &&
+          incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

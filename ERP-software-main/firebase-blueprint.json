@@ -1,0 +1,329 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted marker document granting platform administrator privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-PII staff identity profile for display attribution.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "activePropertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "activePropertyId", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for authenticated staff members.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "department": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "PropertyConfig": {
+      "title": "PropertyConfig",
+      "description": "White-label hotel configuration, Indian GST statutory settings, and remittance details.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hotelName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "brandSubtitle": { "type": "string", "maxLength": 120 },
+        "legalName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "address": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "stateCode": { "type": "string", "pattern": "^[0-9]{2}$", "maxLength": 2 },
+        "pinCode": { "type": "string", "pattern": "^[0-9]{6}$", "maxLength": 6 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "gstin": { "type": "string", "pattern": "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$", "maxLength": 15 },
+        "fssaiNo": { "type": "string", "maxLength": 20 },
+        "invoicePrefix": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "sacRoom": { "type": "string", "maxLength": 10 },
+        "sacRestaurant": { "type": "string", "maxLength": 10 },
+        "sacBanquet": { "type": "string", "maxLength": 10 },
+        "roomGstThreshold": { "type": "number" },
+        "fnbGstRate": { "type": "number" },
+        "checkInTime": { "type": "string", "maxLength": 16 },
+        "checkOutTime": { "type": "string", "maxLength": 16 },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "bankAccountNo": { "type": "string", "maxLength": 32 },
+        "bankIfsc": { "type": "string", "maxLength": 16 },
+        "upiId": { "type": "string", "maxLength": 80 },
+        "softwareName": { "type": "string", "maxLength": 80 },
+        "softwareBadge": { "type": "string", "maxLength": 60 },
+        "primaryOutletName": { "type": "string", "maxLength": 80 },
+        "loungeOutletName": { "type": "string", "maxLength": 80 },
+        "banquetVenueName": { "type": "string", "maxLength": 80 },
+        "clubCategoryName": { "type": "string", "maxLength": 80 },
+        "portalDomain": { "type": "string", "maxLength": 120 },
+        "vendorName": { "type": "string", "maxLength": 100 },
+        "brandMonogram": { "type": "string", "maxLength": 4 },
+        "businessDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "invoiceSeq": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "propertyId",
+        "ownerId",
+        "hotelName",
+        "legalName",
+        "address",
+        "city",
+        "state",
+        "stateCode",
+        "gstin",
+        "invoicePrefix",
+        "businessDate",
+        "invoiceSeq",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PropertyStaffMember": {
+      "title": "PropertyStaffMember",
+      "description": "Authorized hotel staff member with explicit RBAC role for a property.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": {
+          "type": "string",
+          "enum": ["GM / Owner", "Front Office", "POS Captain", "Housekeeping", "Night Auditor"]
+        },
+        "department": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "active": { "type": "boolean" },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "propertyId", "fullName", "email", "role", "department", "active", "addedBy", "createdAt", "updatedAt"]
+    },
+    "PropertyModuleState": {
+      "title": "PropertyModuleState",
+      "description": "Real-time synchronized departmental state document stored as native Firestore maps.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "moduleKey": {
+          "type": "string",
+          "enum": ["rooms", "housekeeping", "pos", "channels", "inventory", "banquet", "crm", "finance", "whatsapp"]
+        },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "revision": { "type": "number" },
+        "data": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "moduleKey", "updatedBy", "updatedByName", "revision", "data", "createdAt", "updatedAt"]
+    },
+    "NightAuditRecord": {
+      "title": "NightAuditRecord",
+      "description": "Terminal immutable Night Audit and Cashier Shift Closing snapshot.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "auditorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "occupiedRooms": { "type": "number" },
+        "occupancyPct": { "type": "number" },
+        "adr": { "type": "number" },
+        "revpar": { "type": "number" },
+        "roomTariffPosted": { "type": "number" },
+        "fnbRevenue": { "type": "number" },
+        "banquetRevenue": { "type": "number" },
+        "totalGstCollected": { "type": "number" },
+        "status": { "type": "string", "enum": ["finalized"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "propertyId",
+        "businessDate",
+        "auditorUid",
+        "auditorName",
+        "occupiedRooms",
+        "occupancyPct",
+        "adr",
+        "revpar",
+        "roomTariffPosted",
+        "fnbRevenue",
+        "banquetRevenue",
+        "totalGstCollected",
+        "status",
+        "createdAt"
+      ]
+    },
+    "EncryptedKycVaultRecord": {
+      "title": "EncryptedKycVaultRecord",
+      "description": "Zero-plaintext AES-256-GCM encrypted guest Indian ID or International Passport & FRRO KYC record isolated from operational collections.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "roomNumber": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "guestName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "citizenType": { "type": "string", "enum": ["indian", "international"] },
+        "nationality": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "isoCountryCode": { "type": "string", "pattern": "^[A-Z]{3}$", "maxLength": 3 },
+        "documentType": {
+          "type": "string",
+          "enum": ["Aadhaar Card", "Passport", "Driving License", "Voter ID", "PAN Card"]
+        },
+        "maskedNumber": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "maskedVisaNumber": { "type": "string", "maxLength": 32 },
+        "documentExpiry": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "visaCategory": { "type": "string", "maxLength": 64 },
+        "visaExpiry": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "portOfEntry": { "type": "string", "maxLength": 100 },
+        "frroRequired": { "type": "boolean" },
+        "frroStatus": { "type": "string", "enum": ["not_required", "ready_to_file", "filed"] },
+        "mrzVerified": { "type": "boolean" },
+        "verificationScore": { "type": "number" },
+        "checksPassed": { "type": "number" },
+        "checksTotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["verified", "revoked"] },
+        "verifiedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifiedBy": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "documentFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64 },
+        "algorithm": { "type": "string", "enum": ["AES-256-GCM"] },
+        "ivHex": { "type": "string", "pattern": "^[a-f0-9]{24}$", "maxLength": 24 },
+        "saltHex": { "type": "string", "pattern": "^[a-f0-9]{32}$", "maxLength": 32 },
+        "encryptedPayload": { "type": "string", "minLength": 24, "maxLength": 8192 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "propertyId",
+        "bookingId",
+        "roomNumber",
+        "guestName",
+        "citizenType",
+        "nationality",
+        "isoCountryCode",
+        "documentType",
+        "maskedNumber",
+        "frroRequired",
+        "frroStatus",
+        "mrzVerified",
+        "verificationScore",
+        "checksPassed",
+        "checksTotal",
+        "status",
+        "verifiedByUid",
+        "verifiedBy",
+        "documentFingerprint",
+        "algorithm",
+        "ivHex",
+        "saltHex",
+        "encryptedPayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PropertySecurityAuditEvent": {
+      "title": "PropertySecurityAuditEvent",
+      "description": "Immutable append-only hash-chained security and financial audit ledger entry per hotel property.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": ["Auth", "Discount", "Void", "Refund", "Credential", "ModuleUnlock", "NightAudit", "SessionRevoke"]
+        },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "summary": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "entryHash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64 },
+        "prevHash": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "propertyId", "actorUid", "actorName", "category", "severity", "summary", "entryHash", "prevHash", "createdAt"]
+    },
+    "PlatformSecurityPolicy": {
+      "title": "PlatformSecurityPolicy",
+      "description": "Developer Vault platform-wide security policy and tenant entitlement enforcement state (Admin-only).",
+      "type": "object",
+      "properties": {
+        "policyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "require2faForVault": { "type": "boolean" },
+        "minDeveloperPasswordLength": { "type": "number" },
+        "minHotelPasswordLength": { "type": "number" },
+        "strictPropertyIsolation": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["policyId", "require2faForVault", "minDeveloperPasswordLength", "minHotelPasswordLength", "strictPropertyIsolation", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Platform admin registry."
+    },
+    "/platformSecurity/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformSecurityPolicy" },
+      "description": "Developer Vault security policies and global fortress configuration (restricted strictly to verified platform admins)."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Non-PII staff display profiles."
+    },
+    "/users/{uid}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated staff PII document."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/PropertyConfig" },
+      "description": "Master white-label hotel configuration and statutory tax setup."
+    },
+    "/properties/{propertyId}/staff/{staffUid}": {
+      "schema": { "$ref": "#/entities/PropertyStaffMember" },
+      "description": "Authorized staff members and RBAC roles per property."
+    },
+    "/properties/{propertyId}/modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/PropertyModuleState" },
+      "description": "Real-time synchronized departmental state maps for rooms, POS, housekeeping, channels, procurement, banquet, CRM, finance, and WhatsApp."
+    },
+    "/properties/{propertyId}/audits/{auditDate}": {
+      "schema": { "$ref": "#/entities/NightAuditRecord" },
+      "description": "Immutable finalized Night Audit snapshots per business date."
+    },
+    "/properties/{propertyId}/kycVault/{recordId}": {
+      "schema": { "$ref": "#/entities/EncryptedKycVaultRecord" },
+      "description": "Zero-plaintext AES-256-GCM encrypted guest Indian ID and International Passport/FRRO verification vault restricted to GM/Owner and Front Office staff."
+    },
+    "/properties/{propertyId}/securityAudit/{eventId}": {
+      "schema": { "$ref": "#/entities/PropertySecurityAuditEvent" },
+      "description": "Immutable append-only hash-chained security audit ledger per property (no updates or deletes permitted)."
+    }
+  }
+}

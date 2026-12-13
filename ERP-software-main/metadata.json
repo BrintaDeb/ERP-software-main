@@ -1,0 +1,6 @@
+{
+  "name": "AurestaOS — Enterprise Hotel & Banquet ERP",
+  "description": "Full-stack Firebase-powered hotel and banquet ERP system featuring Front Office PMS, Room Tape Chart, Encrypted KYC Vault, Housekeeping, Channel Manager, Restaurant POS & Live KDS, Banquet & BEO Engine, Guest CRM, Night Audit & GST Finance, Stores & GRN, QR Concierge, and WhatsApp Automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
